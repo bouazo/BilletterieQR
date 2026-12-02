@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#A67C3D">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <title>Scanner — Noël sous les tropiques</title>
+  <style>
+    :root { --fond:#F4F2EC; --carte:#FFFFFF; --encre:#1D1D1B; --doux:#5A5045; --or:#A67C3D; --or-clair:#F3E6CC;
+      --ok:#1E7B34; --ok-fond:#C9F0CF; --deja:#B7791F; --deja-fond:#FFE2A8; --refus:#B42318; --refus-fond:#FFCFCB; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin:0; height:100%; background:var(--fond); color:var(--encre); font-family:'Segoe UI',Roboto,Arial,sans-serif; }
+    body { display:flex; flex-direction:column; }
+    header { padding:10px 12px 8px; background:var(--carte); border-bottom:3px solid var(--or); }
+    .ligne { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .poste { font-weight:800; font-size:16px; }
+    .etat { font-size:13px; font-weight:600; display:flex; align-items:center; gap:6px; }
+    .pastille { width:11px; height:11px; border-radius:50%; background:#999; border:1.5px solid var(--encre); }
+    .pastille.on { background:#2FBF4F; } .pastille.off { background:#F0A020; }
+    .modes { display:grid; grid-template-columns:1fr 1fr; margin-top:8px; border:2px solid var(--or); border-radius:10px; overflow:hidden; }
+    .modes button { padding:10px; font-size:15px; font-weight:800; border:0; background:var(--carte); color:var(--encre); letter-spacing:.04em; }
+    .modes button.actif { background:var(--or-clair); box-shadow: inset 0 -4px 0 var(--or); }
+    .stats { display:flex; gap:14px; font-size:13px; margin-top:8px; color:var(--doux); }
+    .stats b { color:var(--encre); font-size:16px; }
+    main { flex:1; position:relative; overflow:hidden; background:#111; }
+    video { width:100%; height:100%; object-fit:cover; display:block; }
+    .viseur { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; }
+    .viseur div { width:64vmin; height:64vmin; border:4px solid #fff; border-radius:18px; box-shadow:0 0 0 2000px rgba(0,0,0,.35); }
+    .demarrage { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px; background:var(--fond); text-align:center; }
+    .btn { padding:14px 18px; font-size:17px; font-weight:800; border-radius:12px; border:2px solid var(--or); background:var(--or-clair); color:var(--encre); width:100%; max-width:360px; }
+    .btn.secondaire { background:var(--carte); font-size:15px; padding:11px; }
+    footer { display:grid; grid-template-columns:1fr 1fr 56px; gap:8px; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); background:var(--carte); border-top:1px solid #DDD3C2; }
+    footer .btn { max-width:none; padding:12px 8px; font-size:15px; }
+    /* Résultat */
+    #resultat { position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; z-index:20; border:14px solid; }
+    #resultat.ok { display:flex; background:var(--ok-fond); border-color:var(--ok); color:#0B3314; }
+    #resultat.deja { display:flex; background:var(--deja-fond); border-color:var(--deja); color:#3A2705; }
+    #resultat.refus { display:flex; background:var(--refus-fond); border-color:var(--refus); color:#4A0A06; }
+    #rTitre { font-size:34px; font-weight:900; letter-spacing:.02em; line-height:1.1; }
+    #rCat { margin:18px 0 8px; font-size:44px; font-weight:900; padding:8px 22px; border:4px solid currentColor; border-radius:14px; background:rgba(255,255,255,.55); }
+    #rNom { font-size:24px; font-weight:700; }
+    #rRang { font-size:16px; margin-top:4px; font-family:ui-monospace,Consolas,monospace; }
+    #rDetail { font-size:17px; font-weight:600; margin-top:14px; max-width:520px; }
+    #rAide { position:absolute; bottom:22px; font-size:14px; font-weight:600; opacity:.85; }
+    /* Panneaux */
+    .panneau { position:fixed; inset:0; background:var(--fond); z-index:30; display:none; flex-direction:column; }
+    .panneau.ouvert { display:flex; }
+    .panneau header { display:flex; justify-content:space-between; align-items:center; }
+    .panneau h2 { margin:0; font-size:18px; }
+    .fermer { font-size:26px; background:none; border:0; color:var(--encre); padding:4px 8px; }
+    .corps { padding:14px; overflow:auto; flex:1; }
+    label { display:block; font-weight:700; font-size:14px; margin:12px 0 4px; }
+    input { width:100%; padding:12px; font-size:16px; border:1.5px solid #BFB29C; border-radius:10px; background:#fff; color:var(--encre); }
+    .res { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:12px; margin:8px 0; background:var(--carte); border:1.5px solid #DDD3C2; border-left:6px solid var(--or); border-radius:10px; width:100%; text-align:left; font-size:15px; color:var(--encre); }
+    .res small { display:block; color:var(--doux); font-family:ui-monospace,Consolas,monospace; }
+    .badge { font-size:12px; font-weight:800; padding:4px 8px; border-radius:8px; border:1.5px solid; white-space:nowrap; }
+    .badge.entre { border-color:var(--ok); background:var(--ok-fond); } .badge.annule { border-color:var(--refus); background:var(--refus-fond); }
+    .note { font-size:13px; color:var(--doux); }
+    #toast { position:fixed; left:12px; right:12px; bottom:90px; z-index:40; padding:12px 14px; border-radius:10px; background:var(--carte); border:2px solid var(--or); font-weight:700; font-size:14px; display:none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="ligne">
+      <div class="poste" id="poste">Poste non configuré</div>
+      <div class="etat"><span class="pastille" id="pastille"></span><span id="etatTexte">—</span></div>
+    </div>
+    <div class="modes" role="tablist">
+      <button id="mEntree" class="actif" type="button">ENTRÉE</button>
+      <button id="mBar" type="button">BAR · COUPE</button>
+    </div>
+    <div class="stats"><span>Entrées <b id="sEntrees">0</b>/<span id="sValides">0</span></span><span>Coupes <b id="sCoupes">0</b></span><span>À envoyer <b id="sFile">0</b></span></div>
+  </header>
+
+  <main>
+    <video id="video" playsinline muted></video>
+    <div class="viseur" id="viseur" hidden><div></div></div>
+    <div class="demarrage" id="demarrage">
+      <p id="demTexte" style="font-weight:600">Synchronisez la liste avant l’ouverture des portes, puis lancez la caméra.</p>
+      <button class="btn" id="btnCamera" type="button">📷 Démarrer la caméra</button>
+      <p class="note" id="camErreur"></p>
+    </div>
+  </main>
+
+  <footer>
+    <button class="btn" id="btnRecherche" type="button">🔎 Recherche</button>
+    <button class="btn" id="btnSync" type="button">⟳ Synchroniser</button>
+    <button class="btn" id="btnReglages" type="button" aria-label="Réglages">⚙</button>
+  </footer>
+
+  <div id="resultat" role="alert">
+    <div id="rTitre"></div><div id="rCat"></div><div id="rNom"></div><div id="rRang"></div><div id="rDetail"></div>
+    <div id="rAide"></div>
+  </div>
+
+  <section class="panneau" id="pRecherche">
+    <header><h2>Recherche manuelle</h2><button class="fermer" data-fermer="pRecherche" aria-label="Fermer">✕</button></header>
+    <div class="corps">
+      <input id="q" type="search" placeholder="Nom, code NT-…, ou 4 derniers chiffres du téléphone" autocomplete="off">
+      <p class="note">Touchez un billet pour l’enregistrer dans le mode actif (entrée ou bar).</p>
+      <div id="qRes"></div>
+    </div>
+  </section>
+
+  <section class="panneau" id="pReglages">
+    <header><h2>Réglages du poste</h2><button class="fermer" data-fermer="pReglages" aria-label="Fermer">✕</button></header>
+    <div class="corps">
+      <label for="cUrl">URL de l’application (se termine par /exec)</label>
+      <input id="cUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec">
+      <label for="cCle">Clé scanner</label>
+      <input id="cCle" type="text" autocomplete="off">
+      <label for="cPoste">Nom du poste</label>
+      <input id="cPoste" type="text" placeholder="Entrée 1, Entrée 2, Bar…" maxlength="30">
+      <button class="btn" id="cEnregistrer" type="button" style="margin-top:16px">Enregistrer et synchroniser</button>
+      <p class="note" id="cInfo"></p>
+      <button class="btn secondaire" id="cReset" type="button" style="margin-top:24px">Effacer les données de cet appareil</button>
+    </div>
+  </section>
+
+  <div id="toast"></div>
+
+  <script src="jsQR.js"></script>
+  <script src="scanner-core.js"></script>
+  <script>
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const Store = {
+      lire(k, d) { try { const v = localStorage.getItem('sk_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+      ecrire(k, v) { try { localStorage.setItem('sk_' + k, JSON.stringify(v)); } catch (e) { toast('Stockage local indisponible'); } }
+    };
+    let cfg = Store.lire('cfg', { url: '', cle: '', poste: '', mode: 'ENTREE' });
+    let liste = Store.lire('liste', { genere: null, billets: [] });
+    let file = Store.lire('file', []);
+    let etat = ScanCore.appliquerFile(ScanCore.indexer(liste.billets), file);
+    let enLigne = null, synchroEnCours = false, derniereSynchro = Store.lire('derniereSynchro', null);
+    let stream = null, detecteur = null, pause = false, dernierTexte = '', dernierInstant = 0, audio = null, verrouEcran = null;
+    const canvas = document.createElement('canvas');
+    const ctx2d = canvas.getContext('2d', { willReadFrequently: true });
+
+    function toast(msg, ms) {
+      const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+      clearTimeout(toast._t); toast._t = setTimeout(() => { t.style.display = 'none'; }, ms || 3500);
+    }
+
+    function majBandeau() {
+      $('poste').textContent = cfg.poste || 'Poste non configuré';
+      $('mEntree').classList.toggle('actif', cfg.mode === 'ENTREE');
+      $('mBar').classList.toggle('actif', cfg.mode === 'BAR');
+      const s = ScanCore.statistiques(etat);
+      $('sEntrees').textContent = s.entrees; $('sValides').textContent = s.valides; $('sCoupes').textContent = s.coupes;
+      $('sFile').textContent = file.length;
+      $('pastille').className = 'pastille ' + (enLigne === true ? 'on' : enLigne === false ? 'off' : '');
+      const h = derniereSynchro ? ScanCore.heure(derniereSynchro) : 'jamais';
+      $('etatTexte').textContent = synchroEnCours ? 'Synchro…' : (enLigne === false ? 'Hors ligne · liste de ' : 'Liste de ') + h;
+    }
+
+    // ── Synchronisation ──
+    async function synchroniser(manuel) {
+      if (synchroEnCours) return;
+      if (!cfg.url || !cfg.cle) { if (manuel) ouvrir('pReglages'); return; }
+      synchroEnCours = true; majBandeau();
+      try {
+        while (file.length) {
+          const lot = file.slice(0, 200);
+          const r = await fetch(cfg.url, { method: 'POST', body: JSON.stringify({ api: 'scans', cle: cfg.cle, poste: cfg.poste, evenements: lot }) });
+          const j = await r.json();
+          if (!j.ok) throw new Error(j.erreur || 'refus du serveur');
+          const traites = new Set(j.resultats.map(x => x.id));
+          const doublons = j.resultats.filter(x => x.res === 'DOUBLON').length;
+          file = file.filter(e => !traites.has(e.id)); Store.ecrire('file', file);
+          if (doublons) toast('⚠ ' + doublons + ' scan(s) déjà enregistré(s) par un autre poste — voir « Journal scans ».', 6000);
+          if (!traites.size) break;
+        }
+        const r2 = await fetch(cfg.url + (cfg.url.indexOf('?') < 0 ? '?' : '&') + 'api=liste&cle=' + encodeURIComponent(cfg.cle));
+        const j2 = await r2.json();
+        if (!j2.ok) throw new Error(j2.erreur || 'liste refusée');
+        liste = { genere: j2.genere, billets: j2.billets }; Store.ecrire('liste', liste);
+        etat = ScanCore.appliquerFile(ScanCore.indexer(liste.billets), file);
+        derniereSynchro = new Date().toISOString(); Store.ecrire('derniereSynchro', derniereSynchro);
+        enLigne = true;
+        if (manuel) toast('✓ Liste à jour : ' + etat.valides + ' billets valides.');
+      } catch (e) {
+        enLigne = false;
+        if (manuel) toast('Synchronisation impossible (' + e.message + '). Les scans restent enregistrés sur l’appareil.', 5000);
+      } finally { synchroEnCours = false; majBandeau(); }
+    }
+
+    // ── Résultat ──
+    function bip(ok) {
+      try {
+        if (!audio) return;
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.frequency.value = ok ? 1320 : 220; o.type = ok ? 'sine' : 'square';
+        g.gain.value = 0.25; o.connect(g); g.connect(audio.destination);
+        o.start(); o.stop(audio.currentTime + (ok ? 0.15 : 0.6));
+      } catch (e) {}
+      if (navigator.vibrate) navigator.vibrate(ok ? 80 : [250, 100, 250]);
+    }
+    const LIBELLE = { ADULTE: 'ADULTE', ENFANT: 'ENFANT · -12 ANS', 'BÉBÉ': 'BÉBÉ · -3 ANS' };
+
+    function afficher(res) {
+      pause = true;
+      const r = $('resultat');
+      r.className = res.verdict === 'OK' ? 'ok' : res.verdict === 'DEJA' ? 'deja' : 'refus';
+      $('rTitre').textContent = (res.verdict === 'OK' ? '✓ ' : res.verdict === 'DEJA' ? '⚠ ' : '✕ ') + res.titre;
+      $('rCat').textContent = res.cat ? LIBELLE[res.cat] || res.cat : '';
+      $('rCat').style.display = res.cat ? '' : 'none';
+      $('rNom').textContent = res.nom || '';
+      $('rRang').textContent = res.id ? 'Billet ' + res.rang + ' · ' + res.id : '';
+      $('rDetail').textContent = res.detail || '';
+      $('rAide').textContent = res.verdict === 'OK' ? '' : 'Touchez l’écran pour continuer';
+      bip(res.verdict === 'OK');
+      clearTimeout(afficher._t);
+      if (res.verdict === 'OK') afficher._t = setTimeout(fermerResultat, 1800);
+    }
+    function fermerResultat() { $('resultat').className = ''; pause = false; }
+    $('resultat').addEventListener('click', fermerResultat);
+
+    function traiterResultat(res) {
+      if (res.evenement) { ScanCore.enregistrer(etat, file, res.evenement); Store.ecrire('file', file); }
+      afficher(res); majBandeau();
+      if (res.evenement && navigator.onLine) setTimeout(() => synchroniser(false), 400);
+    }
+    function traiter(texte) { traiterResultat(ScanCore.evaluer(etat, texte, cfg.mode, cfg.poste || 'Poste', new Date())); }
+
+    // ── Caméra ──
+    async function demarrerCamera() {
+      $('camErreur').textContent = '';
+      try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+      if (!cfg.poste) { ouvrir('pReglages'); return; }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      } catch (e) {
+        $('camErreur').textContent = 'Caméra indisponible (' + e.name + '). Autorisez la caméra, ou utilisez la recherche manuelle.';
+        return;
+      }
+      const v = $('video'); v.srcObject = stream; await v.play();
+      if ('BarcodeDetector' in window) {
+        try { const f = await BarcodeDetector.getSupportedFormats(); if (f.indexOf('qr_code') >= 0) detecteur = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { detecteur = null; }
+      }
+      $('demarrage').hidden = true; $('viseur').hidden = false;
+      try { if ('wakeLock' in navigator) verrouEcran = await navigator.wakeLock.request('screen'); } catch (e) {}
+      boucle();
+    }
+    async function lire(v) {
+      if (detecteur) {
+        try { const c = await detecteur.detect(v); if (c.length) return c[0].rawValue; return null; } catch (e) { detecteur = null; }
+      }
+      const w = 640, h = Math.round(v.videoHeight * w / v.videoWidth) || 480;
+      canvas.width = w; canvas.height = h; ctx2d.drawImage(v, 0, 0, w, h);
+      const q = jsQR(ctx2d.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+      return q ? q.data : null;
+    }
+    async function boucle() {
+      const v = $('video');
+      if (!pause && v.readyState >= 2) {
+        const t = await lire(v);
+        if (t && !(t === dernierTexte && Date.now() - dernierInstant < 4000)) { dernierTexte = t; dernierInstant = Date.now(); traiter(t); }
+      }
+      setTimeout(() => requestAnimationFrame(boucle), 110);
+    }
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState === 'visible' && stream && 'wakeLock' in navigator) { try { verrouEcran = await navigator.wakeLock.request('screen'); } catch (e) {} }
+    });
+
+    // ── Recherche manuelle ──
+    function rendreRecherche() {
+      const zone = $('qRes'); zone.innerHTML = '';
+      ScanCore.rechercher(etat, $('q').value).forEach(b => {
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'res';
+        const g = document.createElement('div');
+        const n = document.createElement('b'); n.textContent = b.nom + ' — ' + b.cat;
+        const s = document.createElement('small'); s.textContent = b.id + ' · ' + b.rang + ' · tél. …' + b.tel4;
+        g.append(n, s);
+        const badge = document.createElement('span');
+        if (b.statut !== 'VALIDE') { badge.className = 'badge annule'; badge.textContent = 'ANNULÉ'; }
+        else if (b.entree) { badge.className = 'badge entre'; badge.textContent = 'Entré ' + ScanCore.heure(b.entree); }
+        btn.append(g, badge);
+        btn.addEventListener('click', () => {
+          if (!confirm('Enregistrer ' + (cfg.mode === 'BAR' ? 'la coupe' : 'l’entrée') + ' pour ' + b.nom + ' (' + b.id + ') ?')) return;
+          fermer('pRecherche');
+          traiterResultat(ScanCore.evaluerBillet(b, cfg.mode, cfg.poste || 'Poste', new Date()));
+        });
+        zone.appendChild(btn);
+      });
+    }
+    $('q').addEventListener('input', rendreRecherche);
+
+    // ── Panneaux et réglages ──
+    function ouvrir(id) {
+      $(id).classList.add('ouvert'); pause = true;
+      if (id === 'pReglages') { $('cUrl').value = cfg.url; $('cCle').value = cfg.cle; $('cPoste').value = cfg.poste; $('cInfo').textContent = liste.genere ? 'Liste locale : ' + liste.billets.length + ' billets, générée à ' + ScanCore.heure(liste.genere) + '.' : 'Aucune liste locale.'; }
+      if (id === 'pRecherche') { $('q').value = ''; rendreRecherche(); setTimeout(() => $('q').focus(), 50); }
+    }
+    function fermer(id) { $(id).classList.remove('ouvert'); pause = false; }
+    document.querySelectorAll('[data-fermer]').forEach(b => b.addEventListener('click', () => fermer(b.dataset.fermer)));
+    $('btnRecherche').addEventListener('click', () => ouvrir('pRecherche'));
+    $('btnReglages').addEventListener('click', () => ouvrir('pReglages'));
+    $('btnSync').addEventListener('click', () => synchroniser(true));
+    $('btnCamera').addEventListener('click', demarrerCamera);
+    $('mEntree').addEventListener('click', () => { cfg.mode = 'ENTREE'; Store.ecrire('cfg', cfg); majBandeau(); });
+    $('mBar').addEventListener('click', () => { cfg.mode = 'BAR'; Store.ecrire('cfg', cfg); majBandeau(); });
+    $('cEnregistrer').addEventListener('click', async () => {
+      cfg.url = $('cUrl').value.trim(); cfg.cle = $('cCle').value.trim(); cfg.poste = $('cPoste').value.trim();
+      if (!/^(https:\/\/|http:\/\/localhost)/.test(cfg.url)) { $('cInfo').textContent = 'L’URL doit commencer par https://'; return; }
+      if (!cfg.poste) { $('cInfo').textContent = 'Donnez un nom au poste (ex. Entrée 1).'; return; }
+      Store.ecrire('cfg', cfg); fermer('pReglages'); majBandeau(); await synchroniser(true);
+    });
+    $('cReset').addEventListener('click', () => {
+      if (file.length && !confirm(file.length + ' scan(s) ne sont pas encore envoyés et seront perdus. Continuer ?')) return;
+      if (!confirm('Effacer la configuration et la liste de cet appareil ?')) return;
+      ['cfg', 'liste', 'file', 'derniereSynchro'].forEach(k => localStorage.removeItem('sk_' + k));
+      location.reload();
+    });
+
+    window.addEventListener('online', () => synchroniser(false));
+    window.addEventListener('offline', () => { enLigne = false; majBandeau(); });
+    setInterval(() => synchroniser(false), 45000);
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+    majBandeau();
+    if (cfg.url && cfg.cle) synchroniser(false); else ouvrir('pReglages');
+  </script>
+</body>
+</html>

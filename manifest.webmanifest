@@ -1,0 +1,11 @@
+{
+  "name": "Scanner — Noël sous les tropiques",
+  "short_name": "Scanner Noël",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F2EC",
+  "theme_color": "#A67C3D",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
