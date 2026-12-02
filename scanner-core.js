@@ -40,7 +40,7 @@
     return String(d.getHours()).padStart(2, '0') + 'h' + String(d.getMinutes()).padStart(2, '0');
   }
 
-  const FORMAT = /^[A-Z]{2,4}-[A-Z0-9]{4}-[AEB]\d{1,2}\.[0-9a-f]{16}$/;
+  const FORMAT = /^[A-Z]{2,4}-[A-Z0-9]{4}-[AEBJ]\d{1,2}\.[0-9a-f]{16}$/;
 
   function evaluer(etat, texte, mode, poste, maintenant) {
     const payload = extrairePayload(texte);

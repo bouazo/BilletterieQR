@@ -1,7 +1,7 @@
 /* Service worker : l'application fonctionne sans réseau après le premier chargement.
    Stratégie « cache d'abord, mise à jour en arrière-plan » pour les fichiers de l'app ;
    les appels à l'API (Google Apps Script) passent toujours par le réseau. */
-const CACHE = 'noel-sous-les-tropiques-v2';
+const CACHE = 'noel-sous-les-tropiques-v3';
 const FICHIERS = ['./', './index.html', './scanner-core.js', './jsQR.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', e => {
